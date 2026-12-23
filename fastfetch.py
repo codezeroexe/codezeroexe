@@ -1,15 +1,28 @@
-"""Render fastfetch.svg: colored ASCII logo + live GitHub stats. Stdlib only."""
-import json, os, urllib.request
+"""Draw the fastfetch card in the style of the portfolio, with live GitHub numbers. Standard library only."""
+import json, math, os, urllib.request
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
-from html import escape as _esc
+from html import escape as _escape
 
 USER = "codezeroexe"
-PINNED = [  # name, blurb (edit when you change pins on GitHub)
-    ("Ultron", "voice assistant for Mac"),
-    ("rabbithole", "AI graph explorer"),
-    ("levels", "Claude Code skills"),
-    ("portfolio", "Next.js + shadcn/ui site"),
+
+# Yours to edit. The words are the portfolio's. {uptime} is filled in with the age of the account.
+ABOUT = [
+    ("OS", "Intelligent software"),
+    ("Host", "Pune, from Kerala"),
+    ("Kernel", "AI and cybersecurity, Symbiosis"),
+    ("Uptime", "{uptime} on GitHub"),
+    ("Shell", "From the model to the last pixel"),
+    ("AI", "Python, TensorFlow, scikit-learn, MLX"),
+    ("Agents", "Claude Code, Pi, OpenCode, Goose"),
+    ("Front end", "TypeScript, React, Next.js, WebGL"),
+    ("Apps", "Swift, SwiftUI, Kotlin, Electron"),
+    ("Back end", "Rust, Java, C#, Node.js, FastAPI"),
+    ("Display", "Quality design, down to the details"),
+    ("Power", "Quick, quiet and clear"),
+    ("Running", "Ultron, Dithergrain, Interlude, Ostra"),
+    ("Network", "srhxri.runs-on.dev"),
+    ("Status", "Open to work"),
 ]
 
 QUERY = """query($login: String!) {
@@ -22,7 +35,7 @@ QUERY = """query($login: String!) {
       totalIssueContributions
       contributionCalendar {
         totalContributions
-        weeks { contributionDays { date contributionCount } }
+        weeks { contributionDays { date weekday contributionCount } }
       }
     }
     repositories(first: 100, ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false,
@@ -36,9 +49,10 @@ QUERY = """query($login: String!) {
   }
 }"""
 
-
-def escape(s):  # nbsp: SVG renderers collapse normal spaces
-    return _esc(s).replace(" ", " ")
+INK, RED, QUIET, FAINT, LINE = "#ededed", "#f5141d", "#a1a1a1", "#333333", "#2e2e2e"
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+CELL = 4  # a day is four cells by four
+PAD, LABEL = 20, 10  # card padding, characters kept for the labels
 
 
 def fetch():
@@ -53,145 +67,193 @@ def fetch():
     return data["data"]["user"]
 
 
-def parse(ts):
-    return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+def escape(s):  # SVG collapses normal spaces
+    return _escape(s).replace(" ", "\u00a0")
 
 
-def ago(ts):
-    d = (datetime.now(timezone.utc) - parse(ts)).days
-    return "today" if d == 0 else f"{d} day{'s' * (d != 1)} ago"
+def plural(n, word):
+    return f"{n} {word}{'s' * (n != 1)}"
+
+
+def since(ts):
+    return (datetime.now(timezone.utc) - datetime.fromisoformat(ts.replace("Z", "+00:00"))).days
 
 
 def streaks(cal):
-    """(current, longest) runs of days with >=1 contribution. Today may still be empty."""
-    days = {date.fromisoformat(d["date"]): d["contributionCount"]
-            for w in cal["weeks"] for d in w["contributionDays"]}
+    """(current, longest) runs of days with a contribution. Today may still be empty."""
+    days = {date.fromisoformat(d["date"]): d["contributionCount"] for w in cal["weeks"] for d in w["contributionDays"]}
     longest = run = 0
     for day in sorted(days):
         run = run + 1 if days[day] else 0
         longest = max(longest, run)
-    today = max(days)
-    day = today if days[today] else today - timedelta(days=1)
+    day = max(days)
+    if not days[day]:
+        day -= timedelta(days=1)
     current = 0
     while days.get(day):
         current, day = current + 1, day - timedelta(days=1)
     return current, longest
 
 
-def columns(u):
-    repos = u["repositories"]["nodes"]
-    c = u["contributionsCollection"]
-    cal = c["contributionCalendar"]
-    langs = Counter()
+def facts(user):
+    """The three lists of (label, value): about, short numbers, longer ones."""
+    repos, count = user["repositories"]["nodes"], user["repositories"]["totalCount"]
+    mine = user["contributionsCollection"]
+    age = since(user["createdAt"])
+    uptime = f"{plural(age // 365, 'year')}, {plural(age % 365 // 30, 'month')}"
+    about = [(label, value.format(uptime=uptime)) for label, value in ABOUT]
+
+    stars, forks = sum(r["stargazerCount"] for r in repos), sum(r["forkCount"] for r in repos)
+    short = [
+        ("Repos", count, "public"),
+        ("Stars", stars, "earned"),
+        ("Forks", forks, ""),
+        ("Followers", user["followers"]["totalCount"], ""),
+        ("Commits", mine["totalCommitContributions"], "this year"),
+        ("PRs", mine["totalPullRequestContributions"], ""),
+        ("Issues", mine["totalIssueContributions"], ""),
+    ]
+    short = [(label, f"{n} {word}".strip()) for label, n, word in short if n]  # a zero says nothing
+
+    sizes = Counter()
     for r in repos:
         for e in r["languages"]["edges"]:
-            langs[e["node"]["name"]] += e["size"]
-    total = sum(langs.values()) or 1
+            sizes[e["node"]["name"]] += e["size"]
+    total = sum(sizes.values()) or 1
+    langs = [f"{name} {size * 100 // total}%" for name, size in sizes.most_common(3)]
+    while len(", ".join(langs)) > 38:
+        langs.pop()
     top = max(repos, key=lambda r: r["stargazerCount"])
-    cur, best = streaks(cal)
-    days = (datetime.now(timezone.utc) - parse(u["createdAt"])).days
-
-    # (label, value). "@title" = accent heading, None = plain text.
-    left = [
-        ("@title", f"{USER}@github"),
-        (None, "-" * (len(USER) + 7)),
-        ("OS", "Human, AI/ML edition"),
-        ("Host", "MacBook Air (M4)"),
-        ("Kernel", "Python 3"),
-        ("Uptime", f"{days // 365} years, {days % 365 // 30} months"),
-        ("Shell", "zsh"),
-        ("DE", "macOS 27"),
-        ("Terminal", "Ghostty"),
-        ("Agents", "Claude Code, Pi, OpenCode, Goose"),
-        ("CPU", "Brain (1 core) @ 3am boost"),
-        ("GPU", "Apple M4 + Claude + Figma, overclocked"),
-        ("Memory", f"{u['repositories']['totalCount']} repos, 2 brain cells"),
-        ("Packages", "Swift, Kotlin, Python, Java"),
-        ("Displays", "Android, macOS, Windows, Web"),
-        ("Battery", "3% (espresso on the way)"),
-        ("Network", "srhxri.runs-on.dev"),
+    now, best = streaks(mine["contributionCalendar"])
+    last = next(r for r in repos if r["name"] != USER)  # this card pushes to its own repository
+    pushed = since(last["pushedAt"])
+    long = [
+        ("Streak", f"{plural(now, 'day')} (best {best})"),
+        ("Top repo", f"{top['name']} ({plural(top['stargazerCount'], 'star')})"),
+        ("Last push", f"{last['name']}, {plural(pushed, 'day') + ' ago' if pushed else 'today'}"),
+        ("Top langs", ", ".join(langs)),
+        ("Updated", datetime.now(timezone.utc).strftime("%Y-%m-%d")),
     ]
-    right = [
-        ("@title", "GitHub stats"),
-        (None, "------------"),
-        ("Repos", f"{u['repositories']['totalCount']} public"),
-        ("Stars", f"{sum(r['stargazerCount'] for r in repos)} earned"),
-        ("Forks", str(sum(r["forkCount"] for r in repos))),
-        ("Followers", str(u["followers"]["totalCount"])),
-        ("Commits", f"{c['totalCommitContributions']} this year"),
-        ("PRs", str(c["totalPullRequestContributions"])),
-        ("Issues", str(c["totalIssueContributions"])),
-        ("Activity", f"{cal['totalContributions']} in the last year"),
-        ("Streak", f"{cur} days (best {best})"),
-        ("Top repo", f"{top['name']} ({top['stargazerCount']} stars)"),
-        ("Last push", f"{repos[0]['name']}, {ago(repos[0]['pushedAt'])}"),
-        ("Top langs", ", ".join(f"{n} {s * 100 // total}%" for n, s in langs.most_common(3))),
-        (None, ""),
-        ("@title", "Pinned"),
-        *[(None, f"  {n:<11} {d}") for n, d in PINNED],
-    ]
-    return left, right
+    return about, short, long
 
 
-BG, FG, ACCENT, DIM = "#0d1117", "#c9d1d9", "#e3b341", "#6e7681"
-PALETTE = ["#484f58", "#ff7b72", "#3fb950", "#d29922", "#58a6ff", "#bc8cff", "#39c5cf", "#f0f6fc"]
-CW, LH, PAD, FS = 9.6, 18, 28, 14  # char width (widest common mono), line height, padding, font size
-COL = 46  # chars per info column
-
-
-def logo_svg(logo, x0, y0, k):
-    """k scales the logo font, so a high-res logo fits the card width."""
-    out = []
-    for y, row in enumerate(logo):  # one tspan per same-color run; blanks join the current run
-        spans, cur, buf = [], None, ""
-        for ch, col in row:
-            col = cur if ch == " " else col
-            if col != cur and buf:
-                spans.append(f'<tspan fill="{cur or FG}">{escape(buf)}</tspan>')
-                buf = ""
-            cur, buf = col, buf + ch
-        spans.append(f'<tspan fill="{cur or FG}">{escape(buf.rstrip())}</tspan>')
-        out.append(f'<text x="{x0}" y="{y0 + y * LH * k:.1f}" font-size="{FS * k:.2f}">{"".join(spans)}</text>')
-    return out
-
-
-def info_svg(lines, x0, y0):
-    out = []
-    for i, (label, value) in enumerate(lines):
-        y = y0 + i * LH
-        if label == "@title":
-            out.append(f'<text x="{x0}" y="{y}" fill="{ACCENT}" font-weight="bold">{escape(value)}</text>')
-        elif label:
-            out.append(f'<text x="{x0}" y="{y}"><tspan fill="{ACCENT}" font-weight="bold">{label}</tspan>: {escape(value)}</text>')
-        else:
-            out.append(f'<text x="{x0}" y="{y}">{escape(value)}</text>')
-    return out
-
-
-def render(logo, left, right):
-    width = PAD * 2 + (COL * 2 + 4) * CW
-    k = min(1, (COL * 2 + 4) / len(logo[0]))
-    lx = PAD + (width - PAD * 2 - len(logo[0]) * CW * k) / 2  # center logo
-    out = [f'<text x="{PAD}" y="{PAD + FS}" fill="{DIM}">{escape("$ fastfetch --logo hari.png")}</text>']
-    top = PAD + FS + LH * 2
-    out += logo_svg(logo, lx, top, k)
-    y = top + len(logo) * LH * k + LH * 2
-    out += info_svg(left, PAD, y)
-    out += info_svg(right, PAD + (COL + 4) * CW, y)
-    y += (max(len(left), len(right)) + 1) * LH
-    out += [f'<rect x="{PAD + k * 3 * CW}" y="{y - FS + 1}" width="{3 * CW}" height="{LH - 2}" fill="{c}"/>'
-            for k, c in enumerate(PALETTE)]
-    stamp = "updated " + datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    out.append(f'<text x="{width - PAD}" y="{y}" fill="{DIM}" text-anchor="end">{escape(stamp)}</text>')
-    height = y + PAD
+def sign(x, y, size, cols=56):
+    """The portfolio's sign, a circle with a stroke through it, set in characters. A light passes over it."""
+    adv = size / cols
+    font = adv / 0.6
+    rows = round(size / font)
+    ramp = " .:-=+*#%@"
+    lines = []
+    for r in range(rows):
+        line = ""
+        for c in range(cols):
+            hit = 0
+            for sy in range(4):
+                for sx in range(4):
+                    u, v = ((c + (sx + 0.5) / 4) / cols * 2 - 1) * 0.84, ((r + (sy + 0.5) / 4) / rows * 2 - 1) * 0.84
+                    across = (u + v) / math.sqrt(2)
+                    along, ring = (u - v) / math.sqrt(2), math.hypot(u, v)
+                    if abs(across) < 0.105 and abs(along) < 1:
+                        hit += 1
+                    elif abs(across) > 0.2 and 0.54 < ring < 0.76:
+                        hit += 0.72 if across < 0 else max(0.16, 0.72 - across * 0.8)
+            line += ramp[min(9, round(hit / 16 * 9))]
+        lines.append(line.rstrip())
+    text = "".join(f'<text x="{x:g}" y="{y + (i + 0.8) * font:.1f}">{escape(l)}</text>' for i, l in enumerate(lines) if l)
+    band = size * 0.55
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:.0f}" height="{height:.0f}" viewBox="0 0 {width:.0f} {height:.0f}">'
-        f'<rect width="100%" height="100%" rx="10" fill="{BG}"/>'
-        f'<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="{FS}" fill="{FG}">'
-        + "".join(out) + "</g></svg>"
+        f'<defs><linearGradient id="b" gradientTransform="rotate(0)"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        f'<mask id="m" maskUnits="userSpaceOnUse" x="{x}" y="{y}" width="{size}" height="{size}"><g transform="rotate(45 {x + size / 2:g} {y + size / 2:g})"><rect class="light" x="{x + size / 2 - band / 2:g}" y="{y - size / 2:g}" width="{band:g}" height="{size * 2}" fill="url(#b)"/></g></mask>'
+        f'<g id="s" font-size="{font:.3f}">{text}</g></defs>'
+        f'<use href="#s" fill="#b4b4b4"/><g mask="url(#m)"><use href="#s" fill="#fff"/></g>'
+    )
+
+
+def listing(rows, x, y, step, adv):
+    return "".join(
+        f'<text x="{x:g}" y="{y + i * step:g}" fill="{QUIET}">{escape(label)}</text>'
+        f'<text x="{x + LABEL * adv + adv:g}" y="{y + i * step:g}">{escape(value)}</text>'
+        for i, (label, value) in enumerate(rows)
+    )
+
+
+def year(cal, x, y, count):
+    """Days as grain: the busier the day, the denser, and the busiest in red."""
+    most = max((d["contributionCount"] for w in cal["weeks"] for d in w["contributionDays"]), default=0) or 1
+    dot = f"h{CELL - 1}v{CELL - 1}h-{CELL - 1}z"
+    paths = {INK: [], RED: [], FAINT: []}
+    for i, week in enumerate(cal["weeks"][-count:]):
+        for day in week["contributionDays"]:
+            dx, dy, n = x + i * CELL * 4, y + day["weekday"] * CELL * 4, day["contributionCount"]
+            if not n:
+                paths[FAINT].append(f"M{dx} {dy}{dot}")
+                continue
+            light = 0.18 + 0.82 * (n / most) ** 0.5
+            paths[RED if light > 0.8 else INK] += [
+                f"M{dx + c * CELL} {dy + r * CELL}{dot}"
+                for r in range(4) for c in range(4) if light > (BAYER[r][c] + 0.5) / 16
+            ]
+    return "".join(f'<path fill="{colour}" d="{"".join(d)}"/>' for colour, d in paths.items())
+
+
+def swatches(x, y):
+    """Fastfetch's colour blocks, as six steps of grain and the red."""
+    out = []
+    for i in range(7):
+        light = (i + 1) / 6
+        d = "".join(
+            f"M{x + (i * 8 + c) * CELL} {y + r * CELL}h{CELL}v{CELL}h-{CELL}z"
+            for r in range(4) for c in range(8) if light > (BAYER[r][c % 4] + 0.5) / 16
+        )
+        out.append(f'<path fill="{RED if i == 6 else INK}" shape-rendering="crispEdges" d="{d}"/>')
+    return "".join(out)
+
+
+def render(user, wide):
+    about, short, long = facts(user)
+    cal = user["contributionsCollection"]["contributionCalendar"]
+    W, size, step = (880, 15, 23) if wide else (440, 13.5, 22)
+    adv = size * 0.6
+    rule = lambda y: f'<path d="M0 {y - .5}h{W}" stroke="{LINE}"/>'
+    title = lambda x, y: f'<text x="{x}" y="{y}" fill="{RED}">{escape(USER + "@github")}</text>'
+    out = [f'<text x="{PAD}" y="{PAD + 14}"><tspan fill="{QUIET}">$</tspan>{escape(" fastfetch")}</text>', rule(52)]
+    y = 52
+    if wide:
+        right = 350
+        out += [sign(PAD, y + 52, 292), title(right, y + 36), listing(about, right, y + 36 + step + 4, step, adv)]
+        y += 36 + step * (len(about) + 1) + 8
+        out += [rule(y), listing(short, PAD, y + 34, step, adv), listing(long, right, y + 34, step, adv)]
+        y += 34 + step * max(len(short), len(long)) + 2
+    else:
+        out += [sign(90, y + 24, 260), title(PAD, y + 326), listing(about, PAD, y + 326 + step + 4, step, adv)]
+        y += 326 + step * (len(about) + 1) + 8
+        out += [rule(y), listing(short + long, PAD, y + 34, step, adv)]
+        y += 34 + step * len(short + long) + 2
+    weeks = min(len(cal["weeks"]), (W - 2 * PAD) // (CELL * 4))
+    said = f"{cal['totalContributions']} contributions in the last year"
+    out += [rule(y), f'<text x="{PAD}" y="{y + 32}">{escape(said)}</text>', year(cal, PAD, y + 50, weeks)]
+    y += 50 + 7 * CELL * 4 + 16
+    out += [
+        rule(y),
+        f'<text x="{PAD}" y="{y + 33}" fill="{QUIET}">$</text><rect class="cursor" x="{PAD + 2 * adv:g}" y="{y + 19}" width="{adv:g}" height="18" fill="{RED}"/>',
+        swatches(W - PAD - 7 * 8 * CELL, y + 20),
+    ]
+    H = y + 56
+    font = open("assets/geist-mono.b64").read().strip()
+    said = ". ".join([f"fastfetch for {USER}"] + [f"{a}: {b}" for a, b in about + short + long] + [said])
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="{_escape(said)}">'
+        f"<style>@font-face{{font-family:G;src:url(data:font/woff2;base64,{font})}}"
+        f"svg{{font:500 {size}px G,ui-monospace,Menlo,Consolas,monospace}}"
+        f".light{{animation:l 7s cubic-bezier(.45,0,.55,1) infinite}}@keyframes l{{0%{{transform:translateX(-340px)}}70%,to{{transform:translateX(340px)}}}}"
+        f".cursor{{animation:c 1.1s steps(2,jump-none) infinite}}@keyframes c{{to{{opacity:0}}}}"
+        f"@media(prefers-reduced-motion:reduce){{.light,.cursor{{animation:none}}}}</style>"
+        f'<rect width="{W}" height="{H}" fill="#000"/><g fill="{INK}">{"".join(out)}</g>'
+        f'<rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" fill="none" stroke="{LINE}"/></svg>\n'
     )
 
 
 if __name__ == "__main__":
-    logo = json.load(open("logo.json"))
-    open("fastfetch.svg", "w").write(render(logo, *columns(fetch())))
+    user = fetch()
+    open("assets/fastfetch.svg", "w").write(render(user, wide=True))
+    open("assets/fastfetch-narrow.svg", "w").write(render(user, wide=False))
