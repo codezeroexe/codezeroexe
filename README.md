@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <picture><source media="(max-width: 600px)" srcset="assets/fastfetch-narrow.svg"><img src="assets/fastfetch.svg" alt="fastfetch for codezeroexe: the machine, live GitHub numbers and the last year of contributions" width="100%"></picture>
+  <picture><source media="(max-width: 600px)" srcset="assets/fastfetch-narrow.svg"><img src="assets/fastfetch.svg" alt="fastfetch for codezeroexe: skills, projects, live GitHub numbers and the last year of contributions" width="100%"></picture>
 </p>
 
 <p align="center">

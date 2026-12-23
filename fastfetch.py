@@ -6,23 +6,23 @@ from html import escape as _escape
 
 USER = "codezeroexe"
 
-# Yours to edit. {repos} and {uptime} are filled in with live numbers.
+# Yours to edit. The words are the portfolio's. {uptime} is filled in with the age of the account.
 ABOUT = [
-    ("OS", "Human, AI/ML edition"),
-    ("Host", "MacBook Air (M4)"),
-    ("Kernel", "Python 3"),
-    ("Uptime", "{uptime}"),
-    ("Shell", "zsh"),
-    ("DE", "macOS 27"),
-    ("Terminal", "Ghostty"),
+    ("OS", "Intelligent software"),
+    ("Host", "Pune, from Kerala"),
+    ("Kernel", "AI and cybersecurity, Symbiosis"),
+    ("Uptime", "{uptime} on GitHub"),
+    ("Shell", "From the model to the last pixel"),
+    ("AI", "Python, TensorFlow, scikit-learn, MLX"),
     ("Agents", "Claude Code, Pi, OpenCode, Goose"),
-    ("CPU", "Brain (1 core) @ 3am boost"),
-    ("GPU", "Apple M4 + Claude + Figma, overclocked"),
-    ("Memory", "{repos} repos, 2 brain cells"),
-    ("Packages", "Swift, Kotlin, Python, Java"),
-    ("Displays", "Android, macOS, Windows, Web"),
-    ("Battery", "3% (espresso on the way)"),
+    ("Front end", "TypeScript, React, Next.js, WebGL"),
+    ("Apps", "Swift, SwiftUI, Kotlin, Electron"),
+    ("Back end", "Rust, Java, C#, Node.js, FastAPI"),
+    ("Display", "Quality design, down to the details"),
+    ("Power", "Quick, quiet and clear"),
+    ("Running", "Ultron, Dithergrain, Interlude, Ostra"),
     ("Network", "srhxri.runs-on.dev"),
+    ("Status", "Open to work"),
 ]
 
 QUERY = """query($login: String!) {
@@ -100,8 +100,8 @@ def facts(user):
     repos, count = user["repositories"]["nodes"], user["repositories"]["totalCount"]
     mine = user["contributionsCollection"]
     age = since(user["createdAt"])
-    live = {"repos": count, "uptime": f"{plural(age // 365, 'year')}, {plural(age % 365 // 30, 'month')}"}
-    about = [(label, value.format(**live)) for label, value in ABOUT]
+    uptime = f"{plural(age // 365, 'year')}, {plural(age % 365 // 30, 'month')}"
+    about = [(label, value.format(uptime=uptime)) for label, value in ABOUT]
 
     stars, forks = sum(r["stargazerCount"] for r in repos), sum(r["forkCount"] for r in repos)
     short = [
