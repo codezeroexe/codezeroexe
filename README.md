@@ -11,5 +11,5 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/codezeroexe/Ultron"><img src="assets/ultron.webp" alt="Ultron. Talk to your Mac, and it sends out units to do the work." width="50%"></a><a href="https://github.com/codezeroexe/dithergrain"><img src="assets/dithergrain.webp" alt="Dithergrain. A new tab page drawn entirely in grain." width="50%"></a><a href="https://github.com/codezeroexe/interlude"><img src="assets/interlude.webp" alt="Interlude. A calm, glanceable display for an idle Mac." width="50%"></a><a href="https://github.com/codezeroexe/ostra"><img src="assets/ostra.webp" alt="Ostra. Double-entry accounting that stays on your computer." width="50%"></a>
+  <a href="https://github.com/codezeroexe/Ultron"><img src="assets/ultron.webp" alt="Ultron. Talk to your Mac, and it sends out units to do the work." width="50%"></a><a href="https://github.com/codezeroexe/dithergrain"><img src="assets/dithergrain.webp" alt="Dithergrain. Living art in every new browser tab." width="50%"></a><a href="https://github.com/codezeroexe/interlude"><img src="assets/interlude.webp" alt="Interlude. A calm, glanceable display for an idle Mac." width="50%"></a><a href="https://github.com/codezeroexe/ostra"><img src="assets/ostra.webp" alt="Ostra. Double-entry accounting that stays on your computer." width="50%"></a>
 </p>

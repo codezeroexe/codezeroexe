@@ -125,11 +125,12 @@ def facts(user):
         langs.pop()
     top = max(repos, key=lambda r: r["stargazerCount"])
     now, best = streaks(mine["contributionCalendar"])
-    pushed = since(repos[0]["pushedAt"])
+    last = next(r for r in repos if r["name"] != USER)  # this card pushes to its own repository
+    pushed = since(last["pushedAt"])
     long = [
         ("Streak", f"{plural(now, 'day')} (best {best})"),
         ("Top repo", f"{top['name']} ({plural(top['stargazerCount'], 'star')})"),
-        ("Last push", f"{repos[0]['name']}, {plural(pushed, 'day') + ' ago' if pushed else 'today'}"),
+        ("Last push", f"{last['name']}, {plural(pushed, 'day') + ' ago' if pushed else 'today'}"),
         ("Top langs", ", ".join(langs)),
         ("Updated", datetime.now(timezone.utc).strftime("%Y-%m-%d")),
     ]
