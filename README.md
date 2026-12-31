@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://srhxri.runs-on.dev/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/banner-still.webp"><img src="assets/banner.webp" alt="Hari. Intelligent software, from the model to the last pixel." width="100%"></picture></a>
+  <a href="https://srhxri.runs-on.dev/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/banner-still.webp"><source media="(max-width: 600px)" srcset="assets/banner-narrow.webp"><img src="assets/banner.webp" alt="Hari. Made from nothing." width="100%"></picture></a>
 </p>
 
 <p align="center">
@@ -11,5 +11,5 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/codezeroexe/Ultron"><img src="assets/ultron.webp" alt="Ultron. Talk to your Mac, and it sends out units to do the work." width="50%"></a><a href="https://github.com/codezeroexe/dithergrain"><img src="assets/dithergrain.webp" alt="Dithergrain. Living art in every new browser tab." width="50%"></a><a href="https://github.com/codezeroexe/interlude"><img src="assets/interlude.webp" alt="Interlude. A calm, glanceable display for an idle Mac." width="50%"></a><a href="https://github.com/codezeroexe/ostra"><img src="assets/ostra.webp" alt="Ostra. Double-entry accounting that stays on your computer." width="50%"></a>
+  <a href="https://github.com/codezeroexe/Ultron"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/ultron-still.webp"><source media="(max-width: 600px)" srcset="assets/ultron-narrow.webp"><img src="assets/ultron.webp" alt="Ultron. Talk to your Mac, and it sends out units to do the work." width="100%" align="top"></picture></a><a href="https://github.com/codezeroexe/dithergrain"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/dithergrain-still.webp"><source media="(max-width: 600px)" srcset="assets/dithergrain-narrow.webp"><img src="assets/dithergrain.webp" alt="Dithergrain. Living art in every new browser tab." width="100%" align="top"></picture></a><a href="https://github.com/codezeroexe/interlude"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/interlude-still.webp"><source media="(max-width: 600px)" srcset="assets/interlude-narrow.webp"><img src="assets/interlude.webp" alt="Interlude. A calm, glanceable display for an idle Mac." width="100%" align="top"></picture></a><a href="https://github.com/codezeroexe/ostra"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/ostra-still.webp"><source media="(max-width: 600px)" srcset="assets/ostra-narrow.webp"><img src="assets/ostra.webp" alt="Ostra. Double-entry accounting that stays on your computer." width="100%" align="top"></picture></a>
 </p>

@@ -1,4 +1,4 @@
-"""Draw the fastfetch card in the style of the portfolio, with live GitHub numbers. Standard library only."""
+"""Draw the fastfetch card in the Nihilum style, with live GitHub numbers. Standard library only."""
 import json, math, os, urllib.request
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
@@ -50,10 +50,36 @@ QUERY = """query($login: String!) {
   }
 }"""
 
-INK, RED, QUIET, FAINT, LINE = "#ededed", "#f5141d", "#a1a1a1", "#333333", "#2e2e2e"
-BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
-CELL = 4  # a day is four cells by four
+INK, PAPER, RED, DEEP, BLUE, WHITE = "#0B0A0B", "#ECEAEB", "#E5301F", "#1F5C96", "#8FB8DE", "#fff"
+QUIET, LINE = "#676466", "#0B0A0B29"
+DAY = 16  # the space a day takes in the year
 PAD, LABEL = 20, 10  # card padding, characters kept for the labels
+
+# The Void mark, set in characters.
+VOID = r"""
+                :=+*#%%%%%%%%%%%%%%%%##################*+:
+             -*%%%%%%%%%%%%%%%%%%%########################+
+           +%%%%%%%%%%%%%%%%%%%#########################**+-
+         =%%%%%%%%%%%%%%%%*=:       .-*##############*+=: .:
+        *%%%%%%%%%%%%%%#=              +##########*=: :-+**=
+       #%%%%%%%%%%%%%%*.               :#######*+: -+******.
+      #%%%%%%%%%%%%%%+                 =#####*+. =********=
+     +%%%%%%%%%%%%##=  -:              *##***: =**********.
+    .%%%%%%%%%%####= .*#-             =****+ :***********=
+    +%%%%%%%######= :##*             :****= -************.
+   :%%%%%%#######= =###:             +***= =************=
+   +%%%#########= +###+             :***- =************+.
+  :%###########- +####.             ***: =***********++=
+  +##########*:.*####=             -*+  =*********+++++.
+ :##########= -#####*              ::  -*******+++++++-
+ +########= :+######=                 =*****+++++++++=
+:######+- :+#####***:               .+****++++++++++=
++##+-: :=*#####*****=              -+**++++++++++++=
+:. :=*######*********+:.       :-=**++++++++++++++:
+-*#######*************************++++++++++++++-
+ +#####************************++++++++++++++-:
+  :+************************+++++++++++==-:.
+"""
 
 
 def fetch():
@@ -138,119 +164,113 @@ def facts(user):
     return about, short, long
 
 
-def sign(x, y, size, cols=56):
-    """The portfolio's sign, a circle with a stroke through it, set in characters. A light passes over it."""
-    adv = size / cols
-    font = adv / 0.6
-    rows = round(size / font)
-    ramp = " .:-=+*#%@"
-    lines = []
-    for r in range(rows):
-        line = ""
-        for c in range(cols):
-            hit = 0
-            for sy in range(4):
-                for sx in range(4):
-                    u, v = ((c + (sx + 0.5) / 4) / cols * 2 - 1) * 0.84, ((r + (sy + 0.5) / 4) / rows * 2 - 1) * 0.84
-                    across = (u + v) / math.sqrt(2)
-                    along, ring = (u - v) / math.sqrt(2), math.hypot(u, v)
-                    if abs(across) < 0.105 and abs(along) < 1:
-                        hit += 1
-                    elif abs(across) > 0.2 and 0.54 < ring < 0.76:
-                        hit += 0.72 if across < 0 else max(0.16, 0.72 - across * 0.8)
-            line += ramp[min(9, round(hit / 16 * 9))]
-        lines.append(line.rstrip())
-    text = "".join(f'<text x="{x:g}" y="{y + (i + 0.8) * font:.1f}">{escape(l)}</text>' for i, l in enumerate(lines) if l)
-    band = size * 0.55
+def sign(x, y, width):
+    """The Void mark. A light passes over it."""
+    rows = VOID.strip("\n").split("\n")
+    font = width / 60 / 0.6
+    text = "".join(f'<text x="{x:g}" y="{y + (i + 0.8) * font:.1f}">{escape(row)}</text>' for i, row in enumerate(rows))
+    height, band = len(rows) * font, width * 0.5
     return (
-        f'<defs><linearGradient id="b" gradientTransform="rotate(0)"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
-        f'<mask id="m" maskUnits="userSpaceOnUse" x="{x}" y="{y}" width="{size}" height="{size}"><g transform="rotate(45 {x + size / 2:g} {y + size / 2:g})"><rect class="light" x="{x + size / 2 - band / 2:g}" y="{y - size / 2:g}" width="{band:g}" height="{size * 2}" fill="url(#b)"/></g></mask>'
+        f'<defs><linearGradient id="b"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        f'<mask id="m" maskUnits="userSpaceOnUse" x="{x}" y="{y:g}" width="{width}" height="{height:g}"><rect class="light" x="{x + width / 2 - band / 2:g}" y="{y:g}" width="{band:g}" height="{height:g}" fill="url(#b)"/></mask>'
         f'<g id="s" font-size="{font:.3f}">{text}</g></defs>'
-        f'<use href="#s" fill="#b4b4b4"/><g mask="url(#m)"><use href="#s" fill="#fff"/></g>'
-    )
+        f'<use href="#s" fill="{RED}"/><g mask="url(#m)"><use href="#s" fill="{WHITE}"/></g>'
+    ), height
 
 
-def listing(rows, x, y, step, adv):
+def listing(rows, x, y, step, adv, right):
+    """Label and value, with a hairline under each row."""
     return "".join(
         f'<text x="{x:g}" y="{y + i * step:g}" fill="{QUIET}">{escape(label)}</text>'
         f'<text x="{x + LABEL * adv + adv:g}" y="{y + i * step:g}">{escape(value)}</text>'
+        + (f'<path d="M{x} {y + i * step + 7.5:g}H{right}" stroke="{LINE}"/>' if i < len(rows) - 1 else "")
         for i, (label, value) in enumerate(rows)
     )
 
 
+def numbers(rows, x, y, width, columns):
+    """The short numbers, large."""
+    out = []
+    for i, (label, value) in enumerate(rows):
+        n, _, word = value.partition(" ")
+        cx, cy = x + i % columns * width / columns, y + i // columns * 104
+        out.append(
+            f'<text class="n" x="{cx:g}" y="{cy + 34:g}" font-size="34">{escape(n)}</text>'
+            f'<text x="{cx:g}" y="{cy + 58:g}" font-size="13">{escape(label)}</text>'
+            f'<text x="{cx:g}" y="{cy + 75:g}" font-size="13" fill="{QUIET}">{escape(word)}</text>'
+        )
+    return "".join(out)
+
+
 def year(cal, x, y, count):
-    """Days as grain: the busier the day, the denser, and the busiest in red."""
+    """The busier the day, the larger its square."""
     most = max((d["contributionCount"] for w in cal["weeks"] for d in w["contributionDays"]), default=0) or 1
-    dot = f"h{CELL - 1}v{CELL - 1}h-{CELL - 1}z"
-    paths = {INK: [], RED: [], FAINT: []}
+    paths = {BLUE: [], WHITE: []}
     for i, week in enumerate(cal["weeks"][-count:]):
         for day in week["contributionDays"]:
-            dx, dy, n = x + i * CELL * 4, y + day["weekday"] * CELL * 4, day["contributionCount"]
-            if not n:
-                paths[FAINT].append(f"M{dx} {dy}{dot}")
-                continue
-            light = 0.18 + 0.82 * (n / most) ** 0.5
-            paths[RED if light > 0.8 else INK] += [
-                f"M{dx + c * CELL} {dy + r * CELL}{dot}"
-                for r in range(4) for c in range(4) if light > (BAYER[r][c] + 0.5) / 16
-            ]
+            n = day["contributionCount"]
+            side = round(5 + 9 * (n / most) ** 0.5) if n else 2
+            gap = (DAY - side) / 2
+            paths[WHITE if n else BLUE].append(f"M{x + i * DAY + gap:g} {y + day['weekday'] * DAY + gap:g}h{side}v{side}h-{side}z")
     return "".join(f'<path fill="{colour}" d="{"".join(d)}"/>' for colour, d in paths.items())
 
 
 def swatches(x, y):
-    """Fastfetch's colour blocks, as six steps of grain and the red."""
-    out = []
-    for i in range(7):
-        light = (i + 1) / 6
-        d = "".join(
-            f"M{x + (i * 8 + c) * CELL} {y + r * CELL}h{CELL}v{CELL}h-{CELL}z"
-            for r in range(4) for c in range(8) if light > (BAYER[r][c % 4] + 0.5) / 16
-        )
-        out.append(f'<path fill="{RED if i == 6 else INK}" shape-rendering="crispEdges" d="{d}"/>')
-    return "".join(out)
+    """Fastfetch's colour blocks: the palette."""
+    return "".join(f'<rect x="{x + i * 24}" y="{y}" width="24" height="16" fill="{c}"/>' for i, c in enumerate((RED, DEEP, BLUE, PAPER, WHITE)))
 
 
 def render(user, wide):
     about, short, long = facts(user)
     cal = user["contributionsCollection"]["contributionCalendar"]
-    W, size, step = (880, 15, 23) if wide else (440, 13.5, 22)
+    W, size, step = (880, 15, 25) if wide else (440, 13.5, 24)
     adv = size * 0.6
-    rule = lambda y: f'<path d="M0 {y - .5}h{W}" stroke="{LINE}"/>'
-    title = lambda x, y: f'<text x="{x}" y="{y}" fill="{RED}">{escape(USER + "@github")}</text>'
-    out = [f'<text x="{PAD}" y="{PAD + 14}"><tspan fill="{QUIET}">$</tspan>{escape(" fastfetch")}</text>', rule(52)]
+    box = lambda y, h, fill, w=W: f'<rect y="{y:g}" width="{w}" height="{h:g}" fill="{fill}"/>'
+    title = lambda x, y: f'<text class="n" x="{x}" y="{y}" font-size="{26 if wide else 24}">{escape(USER + "@github")}</text>'
+    out = [box(0, 52, INK), f'<text x="{PAD}" y="33" fill="{WHITE}"><tspan fill="{BLUE}">$</tspan>{escape(" fastfetch")}</text>']
     y = 52
     if wide:
-        right = 350
-        out += [sign(PAD, y + 52, 292), title(right, y + 36), listing(about, right, y + 36 + step + 4, step, adv)]
-        y += 36 + step * (len(about) + 1) + 8
-        out += [rule(y), listing(short, PAD, y + 34, step, adv), listing(long, right, y + 34, step, adv)]
-        y += 34 + step * max(len(short), len(long)) + 2
+        left, tall = 330, 60 + step * (len(about) + len(long)) + 34
+        art, high = sign(PAD, 0, left - 2 * PAD)
+        out += [box(y, tall, INK, left), f'<g transform="translate(0 {y + (tall - high) / 2:g})">{art}</g>', title(left + 28, y + 42)]
+        out += [listing(about + long, left + 28, y + 76, step, adv, W - PAD)]
+        y += tall
+        out += [f'<path d="M0 {y + .5}h{W}" stroke="{LINE}"/>', numbers(short, PAD, y + 24, W - 2 * PAD, len(short))]
+        y += 120
     else:
-        out += [sign(90, y + 24, 260), title(PAD, y + 326), listing(about, PAD, y + 326 + step + 4, step, adv)]
-        y += 326 + step * (len(about) + 1) + 8
-        out += [rule(y), listing(short + long, PAD, y + 34, step, adv)]
-        y += 34 + step * len(short + long) + 2
-    weeks = min(len(cal["weeks"]), (W - 2 * PAD) // (CELL * 4))
-    said = f"{cal['totalContributions']} contributions in the last year"
-    out += [rule(y), f'<text x="{PAD}" y="{y + 32}">{escape(said)}</text>', year(cal, PAD, y + 50, weeks)]
-    y += 50 + 7 * CELL * 4 + 16
+        art, high = sign(PAD + 30, 0, W - 2 * PAD - 60)
+        out += [box(y, high + 72, INK), f'<g transform="translate(0 {y + 36})">{art}</g>']
+        y += high + 72
+        out += [title(PAD, y + 42), listing(about + long, PAD, y + 76, step, adv, W - PAD)]
+        y += 60 + step * (len(about) + len(long)) + 34
+        out += [f'<path d="M0 {y + .5}h{W}" stroke="{LINE}"/>', numbers(short, PAD, y + 24, W - 2 * PAD, 3)]
+        y += 14 + 104 * -(-len(short) // 3)
+    weeks = min(len(cal["weeks"]), (W - 2 * PAD) // DAY)
+    n = cal["totalContributions"]
+    said = f"{n} contributions in the last year"
+    tall = 82 + 7 * DAY + 22
     out += [
-        rule(y),
-        f'<text x="{PAD}" y="{y + 33}" fill="{QUIET}">$</text><rect class="cursor" x="{PAD + 2 * adv:g}" y="{y + 19}" width="{adv:g}" height="18" fill="{RED}"/>',
-        swatches(W - PAD - 7 * 8 * CELL, y + 20),
+        box(y, tall, DEEP),
+        f'<text x="{PAD}" y="{y + 52}" fill="{WHITE}"><tspan class="n" font-size="34">{n}</tspan>{escape("  contributions in the last year")}</text>',
+        year(cal, PAD, y + 78, weeks),
     ]
-    H = y + 56
-    font = open("assets/geist-mono.b64").read().strip()
+    y += tall
+    out += [
+        box(y, 56, INK),
+        f'<text x="{PAD}" y="{y + 33}" fill="{BLUE}">$</text><rect class="cursor" x="{PAD + 2 * adv:g}" y="{y + 19}" width="{adv:g}" height="18" fill="{RED}"/>',
+        swatches(W - PAD - 5 * 24, y + 20),
+    ]
+    H = round(y + 56)
+    mono, wordmark = (open(f"assets/{f}.b64").read().strip() for f in ("geist-mono", "nihilum"))
     said = ". ".join([f"fastfetch for {USER}"] + [f"{a}: {b}" for a, b in about + short + long] + [said])
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="{_escape(said)}">'
-        f"<style>@font-face{{font-family:G;src:url(data:font/woff2;base64,{font})}}"
-        f"svg{{font:500 {size}px G,ui-monospace,Menlo,Consolas,monospace}}"
+        f"<style>@font-face{{font-family:G;src:url(data:font/woff2;base64,{mono})}}@font-face{{font-family:N;src:url(data:font/woff2;base64,{wordmark})}}"
+        f"svg{{font:500 {size}px G,ui-monospace,Menlo,Consolas,monospace}}.n{{font-family:N,sans-serif;font-weight:400}}"
         f".light{{animation:l 7s cubic-bezier(.45,0,.55,1) infinite}}@keyframes l{{0%{{transform:translateX(-340px)}}70%,to{{transform:translateX(340px)}}}}"
         f".cursor{{animation:c 1.1s steps(2,jump-none) infinite}}@keyframes c{{to{{opacity:0}}}}"
         f"@media(prefers-reduced-motion:reduce){{.light,.cursor{{animation:none}}}}</style>"
-        f'<rect width="{W}" height="{H}" fill="#000"/><g fill="{INK}">{"".join(out)}</g>'
-        f'<rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" fill="none" stroke="{LINE}"/></svg>\n'
+        f'<rect width="{W}" height="{H}" fill="{PAPER}"/><g fill="{INK}">{"".join(out)}</g></svg>\n'
     )
 
 
